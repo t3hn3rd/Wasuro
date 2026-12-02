@@ -3,7 +3,7 @@ unit wasm.parser;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.sections, wasm.types.context, wasm.types.heap, wasm.types.stack,
     wasm.parser.sections, wasm.types.constants;
 
@@ -17,11 +17,15 @@ var
 
 begin
     // Allocate the context
-    ctx:= PWASMProcessContext(kalloc(SizeOf(TWASMProcessContext)));
+    ctx:= PWASMProcessContext(wasm.vm.heap.alloc(SizeOf(TWASMProcessContext)));
 
     // Initialize the context
     ctx^.ValidBinary:= false;
     ctx^.Version:= 0;
+    ctx^.HostData := nil;
+    ctx^.OwnedLocals := nil;
+    ctx^.ExecutionState.Code := nil;
+    ctx^.ExecutionState.Locals := nil;
 
     // Initialize the execution state
     ctx^.ExecutionState.Memory:= wasm.types.heap.new_heap();
@@ -44,22 +48,22 @@ begin
     ctx^.Sections.StartIndex:= -1;
 
     // Initialize globals (empty until global section is parsed)
-    ctx^.ExecutionState.Globals:= PWASMGlobals(kalloc(sizeof(TWASMGlobals)));
+    ctx^.ExecutionState.Globals:= PWASMGlobals(wasm.vm.heap.alloc(sizeof(TWASMGlobals)));
     ctx^.ExecutionState.Globals^.GlobalCount:= 0;
     ctx^.ExecutionState.Globals^.Globals:= nil;
 
     // Initialize tables (empty until table section is parsed)
-    ctx^.ExecutionState.Tables:= PWASMTables(kalloc(sizeof(TWASMTables)));
+    ctx^.ExecutionState.Tables:= PWASMTables(wasm.vm.heap.alloc(sizeof(TWASMTables)));
     ctx^.ExecutionState.Tables^.TableCount:= 0;
     ctx^.ExecutionState.Tables^.Tables:= nil;
 
     // Initialize data segments (empty until data section is parsed)
-    ctx^.ExecutionState.DataSegments:= PWASMDataSegments(kalloc(sizeof(TWASMDataSegments)));
+    ctx^.ExecutionState.DataSegments:= PWASMDataSegments(wasm.vm.heap.alloc(sizeof(TWASMDataSegments)));
     ctx^.ExecutionState.DataSegments^.SegmentCount:= 0;
     ctx^.ExecutionState.DataSegments^.Segments:= nil;
 
     // Initialize element segments (empty until element section is parsed)
-    ctx^.ExecutionState.ElementSegments:= PWASMElementSegments(kalloc(sizeof(TWASMElementSegments)));
+    ctx^.ExecutionState.ElementSegments:= PWASMElementSegments(wasm.vm.heap.alloc(sizeof(TWASMElementSegments)));
     ctx^.ExecutionState.ElementSegments^.SegmentCount:= 0;
     ctx^.ExecutionState.ElementSegments^.Segments:= nil;
 
@@ -101,15 +105,18 @@ var
 begin
     // Allocate the context
     ctx:= newContext();
+    if (buffer = nil) or (buffer_end = nil) then exit(ctx);
+    if buffer_end < buffer then exit(ctx);
+    if buffer_end - buffer < 8 then exit(ctx);
     pos:= buffer;
 
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestringln('[wasm.parser] Starting parse of WASM binary.');
     {$ENDIF}
 
     // Check for the WASM Magic
     if(TWASMPUInt32(pos)^ = wasm.types.constants.WASM_HDR_MAGIC) then begin   
-        {$IFDEF DEBUG_OUTPUT}
+        {$IFDEF WASURO_DEBUG_OUTPUT}
          wasm.vm.io.writestringln('[wasm.parser] Binary is valid.');
         {$ENDIF}
 
@@ -120,7 +127,7 @@ begin
         // Read the version
         ctx^.Version:= TWASMPUInt32(pos)^;
         inc(pos, 4);
-        {$IFDEF DEBUG_OUTPUT}
+        {$IFDEF WASURO_DEBUG_OUTPUT}
          wasm.vm.io.writestring('[wasm.parser] Version: ');
          wasm.vm.io.writeintlnWND(ctx^.Version, 0);
         {$ENDIF}

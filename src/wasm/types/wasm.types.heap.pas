@@ -3,7 +3,7 @@ unit wasm.types.heap;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.types.leb128;
+    wasm.types.builtin, wasm.vm.heap, wasm.types.leb128;
 
 const
     PAGE_SIZE = $10000; // 64k
@@ -33,6 +33,11 @@ function write_uint16(location : TWASMUInt32; heap : PWasmHeap; value : TWASMUIn
 function write_uint32(location : TWASMUInt32; heap : PWasmHeap; value : TWASMUInt32) : TWASMBoolean;
 function write_uint64(location : TWASMUInt32; heap : PWasmHeap; value : TWASMUInt64) : TWASMBoolean;
 
+{ Spans use an exclusive end. A native pointer can cover only one page. }
+function valid_span(heap : PWasmHeap; offset : TWASMUInt32; size : TWASMUInt64) : TWASMBoolean;
+function read_span(heap : PWasmHeap; offset, size : TWASMUInt32; destination : TWASMPUInt8) : TWASMBoolean;
+function write_span(heap : PWasmHeap; offset, size : TWASMUInt32; source : TWASMPUInt8) : TWASMBoolean;
+
 { Get a native pointer to a location in linear memory.
   Only valid if the range [location..location+len-1] lies within a single page.
   Returns nil if out of bounds. }
@@ -55,25 +60,22 @@ var
     Heap : PWasmHeap;
 
 begin
-     Heap:= PWasmHeap(kalloc(sizeof(TWasmHeap)));
+     Heap:= PWasmHeap(wasm.vm.heap.alloc(sizeof(TWasmHeap)));
      Heap^.PageCount:= 1;
-     Heap^.Memory:= PWasmPages(Kalloc(sizeof(PWasmPage) * Heap^.PageCount));
-     Heap^.Memory[0]:= PWasmPage(Kalloc(PAGE_SIZE));
+     Heap^.Memory:= PWasmPages(wasm.vm.heap.alloc(sizeof(PWasmPage) * Heap^.PageCount));
+     Heap^.Memory[0]:= PWasmPage(wasm.vm.heap.alloc(PAGE_SIZE));
      new_heap:= Heap;
 end;
 
 function expand_heap(Heap : PWasmHeap) : TWASMBoolean;
 var
     NewMemory : PWasmPages;
-    i : TWASMUInt32;
 
 begin
-    NewMemory:= PWasmPages(Kalloc(sizeof(PWasmPage) * (Heap^.PageCount + 1)));
-    for i:=0 to Heap^.PageCount-1 do begin
-        NewMemory[i]:= Heap^.Memory[i];
-    end;
-    NewMemory[Heap^.PageCount]:= PWasmPage(Kalloc(PAGE_SIZE));
-    kfree(TWASMVoid(Heap^.Memory));
+    NewMemory:= PWasmPages(wasm.vm.heap.alloc(sizeof(PWasmPage) * (Heap^.PageCount + 1)));
+    wasm.vm.heap.copy(TWASMVoid(Heap^.Memory), TWASMVoid(NewMemory), sizeof(PWasmPage) * Heap^.PageCount);
+    NewMemory[Heap^.PageCount]:= PWasmPage(wasm.vm.heap.alloc(PAGE_SIZE));
+    wasm.vm.heap.free(TWASMVoid(Heap^.Memory));
     Heap^.Memory:= NewMemory;
     inc(Heap^.PageCount);
     expand_heap:= true;
@@ -110,7 +112,7 @@ var
     i : TWASMUInt32;
 
 begin
-      res:= PWasmPage(kalloc(length));
+      res:= PWasmPage(wasm.vm.heap.alloc(length));
       
       Page1Offset:= get_page_offset(location);
       Page1Page:= get_page_index(location);
@@ -188,7 +190,7 @@ begin
         if address_crosses_bounds(location, sizeof(TWASMUInt16)) then begin
             Pos:= TWASMPUInt16(safe_read_across_bounds(location, sizeof(TWASMUInt16), heap));
             ret^:= Pos^;
-            kfree(TWASMVoid(Pos));
+            wasm.vm.heap.free(TWASMVoid(Pos));
         end else begin
             pageIndex:= get_page_index(location);
             pageOffset:= get_page_offset(location);
@@ -212,7 +214,7 @@ begin
         if address_crosses_bounds(location, sizeof(TWASMUInt32)) then begin
             Pos:= TWASMPUInt32(safe_read_across_bounds(location, sizeof(TWASMUInt32), heap));
             ret^:= Pos^;
-            kfree(TWASMVoid(Pos));
+            wasm.vm.heap.free(TWASMVoid(Pos));
         end else begin
             pageIndex:= get_page_index(location);
             pageOffset:= get_page_offset(location);
@@ -236,7 +238,7 @@ begin
         if address_crosses_bounds(location, sizeof(TWASMUInt64)) then begin
             Pos:= TWASMPUInt64(safe_read_across_bounds(location, sizeof(TWASMUInt64), heap));
             ret^:= Pos^;
-            kfree(TWASMVoid(Pos));
+            wasm.vm.heap.free(TWASMVoid(Pos));
         end else begin
             pageIndex:= get_page_index(location);
             pageOffset:= get_page_offset(location);
@@ -261,7 +263,7 @@ begin
       if address_crosses_bounds(location, 5) then begin
         Pos:= safe_read_across_bounds(location, 5, heap);
         bytesRead:= read_leb128_to_uint32(pos, TWASMPUInt8(pos+5), ret);
-        kfree(TWASMVoid(Pos));
+        wasm.vm.heap.free(TWASMVoid(Pos));
       end else begin
         pageIndex:= get_page_index(location);
         pageOffset:= get_page_offset(location);
@@ -304,8 +306,7 @@ begin
         write_uint16:= false;
     end else begin
         if address_crosses_bounds(location, SizeOf(TWASMUInt16)) then begin
-            Pos:= TWASMPUInt16(kalloc(sizeof(TWASMUInt16)));
-            Pos^:= value;
+            Pos := @value;
             if(safe_write_across_bounds(location, sizeof(TWASMUInt16), heap, PWasmPage(Pos))) then begin
               write_uint16:= true;
             end else begin
@@ -332,8 +333,7 @@ begin
         write_uint32:= false;
     end else begin
         if address_crosses_bounds(location, SizeOf(TWASMUInt32)) then begin
-            Pos:= TWASMPUInt32(kalloc(sizeof(TWASMUInt32)));
-            Pos^:= value;
+            Pos := @value;
             if(safe_write_across_bounds(location, sizeof(TWASMUInt32), heap, PWasmPage(Pos))) then begin
               write_uint32:= true;
             end else begin
@@ -360,8 +360,7 @@ begin
         write_uint64:= false;
     end else begin
         if address_crosses_bounds(location, SizeOf(TWASMUInt64)) then begin
-            Pos:= TWASMPUInt64(kalloc(sizeof(TWASMUInt64)));
-            Pos^:= value;
+            Pos := @value;
             if(safe_write_across_bounds(location, sizeof(TWASMUInt64), heap, PWasmPage(Pos))) then begin
               write_uint64:= true;
             end else begin
@@ -377,11 +376,59 @@ begin
     end;
 end;
 
+function valid_span(heap : PWasmHeap; offset : TWASMUInt32; size : TWASMUInt64) : TWASMBoolean;
+var
+    capacity : TWASMUInt64;
+begin
+    if heap = nil then exit(false);
+    if heap^.Memory = nil then exit(false);
+    capacity := TWASMUInt64(heap^.PageCount) * PAGE_SIZE;
+    if capacity > (TWASMUInt64(1) shl 32) then
+        capacity := TWASMUInt64(1) shl 32;
+    if offset > capacity then exit(false);
+    valid_span := size <= capacity - offset;
+end;
+
+function transfer_span(heap : PWasmHeap; offset, size : TWASMUInt32; buffer : TWASMPUInt8; writing : TWASMBoolean) : TWASMBoolean;
+var
+    pageOffset : TWASMUInt32;
+    chunk      : TWASMUInt32;
+    pagePtr    : TWASMPUInt8;
+begin
+    if not valid_span(heap, offset, size) then exit(false);
+    if (size <> 0) and (buffer = nil) then exit(false);
+    while size > 0 do begin
+        pageOffset := get_page_offset(offset);
+        pagePtr := heap^.Memory[get_page_index(offset)] + pageOffset;
+        chunk := PAGE_SIZE - pageOffset;
+        if chunk > size then chunk := size;
+        if writing then
+            wasm.vm.heap.copy(TWASMVoid(buffer), TWASMVoid(pagePtr), chunk)
+        else
+            wasm.vm.heap.copy(TWASMVoid(pagePtr), TWASMVoid(buffer), chunk);
+        dec(size, chunk);
+        if size = 0 then break;
+        inc(offset, chunk);
+        inc(buffer, chunk);
+    end;
+    transfer_span := true;
+end;
+
+function read_span(heap : PWasmHeap; offset, size : TWASMUInt32; destination : TWASMPUInt8) : TWASMBoolean;
+begin
+    read_span := transfer_span(heap, offset, size, destination, false);
+end;
+
+function write_span(heap : PWasmHeap; offset, size : TWASMUInt32; source : TWASMPUInt8) : TWASMBoolean;
+begin
+    write_span := transfer_span(heap, offset, size, source, true);
+end;
+
 function get_ptr(location : TWASMUInt32; heap : PWasmHeap) : TWASMPUInt8;
 var
     pageIndex, pageOffset : TWASMUInt32;
 begin
-    if location >= heap^.PageCount * PAGE_SIZE then begin
+    if not valid_span(heap, location, 1) then begin
         get_ptr := nil;
         exit;
     end;

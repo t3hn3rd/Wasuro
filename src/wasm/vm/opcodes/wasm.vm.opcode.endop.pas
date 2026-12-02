@@ -8,7 +8,7 @@ procedure _WASM_opcode_EndOp(Context : PWASMProcessContext);
 
 implementation
 
-uses wasm.types.builtin, wasm.types.values, wasm.types.constants;
+uses wasm.vm.cleanup, wasm.types.builtin, wasm.types.values, wasm.types.constants;
 
 procedure _WASM_opcode_EndOp(Context : PWASMProcessContext);
 var
@@ -55,6 +55,7 @@ begin
             os^.Top := TWASMUInt32(saved_top);
         end;
         { Restore locals }
+        wasm.vm.cleanup.release_current_locals(Context);
         Context^.ExecutionState.Locals := PWASMLocals(cs^.Entries[cs^.Top - 4].i64Value);
         { Pop call frame }
         Dec(cs^.Top, 4);

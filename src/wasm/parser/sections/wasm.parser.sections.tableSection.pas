@@ -3,7 +3,7 @@ unit wasm.parser.sections.tableSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -19,7 +19,7 @@ var
     elem_type, limits_flag: TWASMUInt8;
     tables: PWASMTables;
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     wasm.vm.io.writestring('[wasm.parser] Handle Section: Table - Size: ');
     wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -31,7 +31,7 @@ begin
     bytesRead := read_leb128_to_uint32(pos, buf_end, @table_count);
     Inc(pos, bytesRead);
 
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     writestring('[wasm.parser]     Tables: ');
     writeintlnWND(table_count, 0);
     {$ENDIF}
@@ -39,7 +39,7 @@ begin
     tables := ctx^.ExecutionState.Tables;
     tables^.TableCount := table_count;
     if table_count > 0 then
-        tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance) * table_count))
+        tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance) * table_count))
     else
         tables^.Tables := nil;
 
@@ -59,7 +59,7 @@ begin
             Inc(pos, bytesRead);
         end;
 
-        {$IFDEF DEBUG_OUTPUT}
+        {$IFDEF WASURO_DEBUG_OUTPUT}
         wasm.vm.io.writestring('[wasm.parser]     Table ');
         wasm.vm.io.writeintWND(i, 0);
         wasm.vm.io.writestring(' - ElemType: $');
@@ -83,7 +83,7 @@ begin
 
         { Allocate elements and initialize to $FFFFFFFF (uninitialized) }
         if min_size > 0 then begin
-            tables^.Tables[i].Elements := TWASMPUInt32(kalloc(sizeof(TWASMUInt32) * min_size));
+            tables^.Tables[i].Elements := TWASMPUInt32(wasm.vm.heap.alloc(sizeof(TWASMUInt32) * min_size));
             for j := 0 to min_size - 1 do
                 tables^.Tables[i].Elements[j] := $FFFFFFFF;
         end else

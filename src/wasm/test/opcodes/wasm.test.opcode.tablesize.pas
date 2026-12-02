@@ -8,7 +8,7 @@ implementation
 
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
-    wasm.types.stack, wasm.vm, wasm.test.framework, lmemorymanager;
+    wasm.types.stack, wasm.vm, wasm.test.framework, wasm.vm.heap;
 
 procedure run;
 var
@@ -24,9 +24,9 @@ begin
     { Size of table with 5 elements }
     ctx := make_test_context(@code[0], 3);
     ctx^.ExecutionState.Tables^.TableCount := 1;
-    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance)));
+    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance)));
     ctx^.ExecutionState.Tables^.Tables[0].Size := 5;
-    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(kalloc(5 * sizeof(TWASMUInt32)));
+    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(wasm.vm.heap.alloc(5 * sizeof(TWASMUInt32)));
     wasm.vm.tick(ctx);
     result_val := popi32(ctx^.ExecutionState.Operand_Stack);
     assert_i32('size=5', result_val, 5);
@@ -34,7 +34,7 @@ begin
     { Size of empty table }
     ctx := make_test_context(@code[0], 3);
     ctx^.ExecutionState.Tables^.TableCount := 1;
-    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance)));
+    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance)));
     ctx^.ExecutionState.Tables^.Tables[0].Size := 0;
     ctx^.ExecutionState.Tables^.Tables[0].Elements := nil;
     wasm.vm.tick(ctx);

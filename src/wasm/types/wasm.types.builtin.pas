@@ -2,8 +2,10 @@ unit wasm.types.builtin;
 
 interface
 
+{$IFNDEF WASURO_EXTERNAL_TYPES}
 uses
     types;
+{$ENDIF}
 
 type
     { Unsigned integers }

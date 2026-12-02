@@ -3,7 +3,7 @@ unit wasm.parser.sections.functionSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -32,7 +32,7 @@ var
    i : TWASMUInt32;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Function - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -42,7 +42,7 @@ begin
     bend:= TWASMPUInt8(pos + section_length);
 
     // Initialize the function section
-    ctx^.Sections.FunctionSection:= PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection:= PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount:= 0;
     ctx^.Sections.FunctionSection^.Functions:= nil;
 
@@ -56,7 +56,7 @@ begin
         if pos >= bend then Exit;
 
         // Allocate the first function
-        ctx^.Sections.FunctionSection^.Functions:= PWASMFunction(kalloc(sizeof(TWASMFunction) * ctx^.Sections.FunctionSection^.FunctionCount));
+        ctx^.Sections.FunctionSection^.Functions:= PWASMFunction(wasm.vm.heap.alloc(sizeof(TWASMFunction) * ctx^.Sections.FunctionSection^.FunctionCount));
 
         // Read the functions
         for i:=1 to ctx^.Sections.FunctionSection^.FunctionCount do begin
@@ -66,7 +66,7 @@ begin
             inc(pos, bytesRead);
         end;
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

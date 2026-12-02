@@ -10,7 +10,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.context, wasm.types.stack, wasm.types.wasi,
     wasm,
     wasm.test.framework;
@@ -107,7 +107,9 @@ begin
     ctx := wasm.wasm_load(@TinyModule[0], TWASMPUInt8(@TinyModule[0]) + TINY_MODULE_LEN);
     assert_true('wasm_load returns non-nil', ctx <> nil);
     assert_true('wasm_load sets ValidBinary', ctx^.ValidBinary);
+    assert_true('loaded VM starts without host data', wasm.wasm_get_host_data(ctx) = nil);
     assert_u32('wasm_load version=1', ctx^.Version, 1);
+    wasm.wasm_destroy(ctx);
 
     { -------------------------------------------------------------- }
     { Test 2: wasm_load rejects invalid binary                       }
@@ -115,6 +117,7 @@ begin
     bad[0] := $DE; bad[1] := $AD; bad[2] := $BE; bad[3] := $EF;
     ctx := wasm.wasm_load(@bad[0], @bad[4]);
     assert_true('wasm_load bad magic -> not valid', not ctx^.ValidBinary);
+    wasm.wasm_destroy(ctx);
 
     { -------------------------------------------------------------- }
     { Test 3: wasm_start runs a tiny module to completion            }

@@ -9,12 +9,12 @@ implementation
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
     wasm.types.stack, wasm.types.heap, wasm.vm, wasm.test.framework,
-    lmemorymanager;
+    wasm.vm.heap;
 
 procedure setup_data_segment(ctx : PWASMProcessContext; data : TWASMPUInt8; size : TWASMUInt32);
 begin
     ctx^.ExecutionState.DataSegments^.SegmentCount := 1;
-    ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(kalloc(sizeof(TWASMDataSegment)));
+    ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(wasm.vm.heap.alloc(sizeof(TWASMDataSegment)));
     ctx^.ExecutionState.DataSegments^.Segments[0].Data := data;
     ctx^.ExecutionState.DataSegments^.Segments[0].Size := size;
     ctx^.ExecutionState.DataSegments^.Segments[0].Dropped := false;

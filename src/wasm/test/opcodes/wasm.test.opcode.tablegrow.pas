@@ -8,19 +8,19 @@ implementation
 
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
-    wasm.types.stack, wasm.vm, wasm.test.framework, lmemorymanager;
+    wasm.types.stack, wasm.vm, wasm.test.framework, wasm.vm.heap;
 
 procedure setup_table(ctx : PWASMProcessContext; size : TWASMUInt32; maxSize : TWASMUInt32; hasMax : TWASMBoolean);
 var i : TWASMUInt32;
 begin
     ctx^.ExecutionState.Tables^.TableCount := 1;
-    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance)));
+    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance)));
     ctx^.ExecutionState.Tables^.Tables[0].Size := size;
     ctx^.ExecutionState.Tables^.Tables[0].MaxSize := maxSize;
     ctx^.ExecutionState.Tables^.Tables[0].HasMax := hasMax;
     ctx^.ExecutionState.Tables^.Tables[0].ElementType := $70;
     if size > 0 then begin
-        ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(kalloc(size * sizeof(TWASMUInt32)));
+        ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(wasm.vm.heap.alloc(size * sizeof(TWASMUInt32)));
         for i := 0 to size - 1 do
             ctx^.ExecutionState.Tables^.Tables[0].Elements[i] := i + 1;
     end else

@@ -3,7 +3,7 @@ unit wasm.types.stack;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io,
     wasm.types.enums, wasm.types.values;
 
 const
@@ -54,8 +54,8 @@ end;
 
 function newStack(size: TWASMUInt32): PWASMStack;
 begin
-    newStack:= PWASMStack(kalloc(sizeof(TWASMStack)));
-    newStack^.Entries:= PWASMStackEntry(kalloc(size * sizeof(TWASMStackEntry)));
+    newStack:= PWASMStack(wasm.vm.heap.alloc(sizeof(TWASMStack)));
+    newStack^.Entries:= PWASMStackEntry(wasm.vm.heap.alloc(size * sizeof(TWASMStackEntry)));
     newStack^.Size:= size;
     newStack^.Top:= 0;
 end;
@@ -157,36 +157,48 @@ begin
 end;
 
 procedure walk(stack : PWASMStack);
-{$IFDEF DEBUG_OUTPUT}
+{$IFDEF WASURO_DEBUG_OUTPUT}
 var
     i : TWASMUInt32;
 {$ENDIF}
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
-    // Walk the stack
+    {$IFDEF WASURO_DEBUG_OUTPUT}
+    if stack^.Top = 0 then exit;
     for i:=stack^.Top-1 downto 0 do begin
+        wasm.vm.io.writestring('[wasm.types.stack][-');
+        wasm.vm.io.writeintWND(stack^.Top - i, 0);
+        wasm.vm.io.writestring('] ');
         case stack^.Entries[i].ValueType of
             vti32:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] i32: ', stack^.Entries[i].i32Value);
+                wasm.vm.io.writestring('i32: ');
+                wasm.vm.io.writeintlnWND(stack^.Entries[i].i32Value, 0);
             end;
             vti64:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] i64: ', stack^.Entries[i].i64Value);
+                wasm.vm.io.writestring('i64: ');
+                wasm.vm.io.writeintlnWND(stack^.Entries[i].i64Value, 0);
             end;
             vtf32:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] f32: ', stack^.Entries[i].f32Value);
+                wasm.vm.io.writestring('f32 bits: ');
+                wasm.vm.io.writeintlnWND(TWASMUInt32(stack^.Entries[i].f32Value), 0);
             end;
             vtf64:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] f64: ', stack^.Entries[i].f64Value);
+                wasm.vm.io.writestring('f64 bits (signed): ');
+                wasm.vm.io.writeintlnWND(TWASMInt64(stack^.Entries[i].f64Value), 0);
             end;
             vtv128:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] v128: ', stack^.Entries[i].v128Value.low, ' ', stack^.Entries[i].v128Value.high);
+                wasm.vm.io.writestring('v128: ');
+                wasm.vm.io.writeintWND(TWASMInt64(stack^.Entries[i].v128Value.low), 0);
+                wasm.vm.io.writechar(' ');
+                wasm.vm.io.writeintlnWND(TWASMInt64(stack^.Entries[i].v128Value.high), 0);
             end;
             vtfunc:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] func: ', stack^.Entries[i].funcValue);
+                wasm.vm.io.writestring('func: ');
+                wasm.vm.io.writeintlnWND(stack^.Entries[i].funcValue, 0);
             end;
             vtextn:begin
-                wasm.vm.io.writestringln('[wasm.types.stack][-',stack^.Top-i,'] extn: ', stack^.Entries[i].extnValue);
+                wasm.vm.io.writestring('extn: ');
+                wasm.vm.io.writeintlnWND(stack^.Entries[i].extnValue, 0);
             end;
         end;
     end;

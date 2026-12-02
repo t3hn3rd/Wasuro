@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.context, wasm.types.heap, wasm.test.framework,
     wasm.parser.sections.dataSection;
 

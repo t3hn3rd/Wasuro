@@ -3,7 +3,7 @@ unit wasm.vm;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io,
 
     wasm.types.context,
     wasm.vm.opcodes, wasm.vm.opcodes.fc;
@@ -23,10 +23,10 @@ end;
 
 procedure init();
 begin
-     {$IFDEF DEBUG_OUTPUT}
+     {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestringln('[wasm.vm] Init');
      {$ENDIF}
-     OpcodeJumpTable := PWASMOpcodeJumpTable(kalloc(sizeof(TWASMOpcodeJumpTable)));
+     OpcodeJumpTable := PWASMOpcodeJumpTable(wasm.vm.heap.alloc(sizeof(TWASMOpcodeJumpTable)));
      initializeOpcodeJumpTable(@OpcodeJumpTable^[0]);
      wasm.vm.opcodes.fc.init();
 end;

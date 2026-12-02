@@ -7,11 +7,11 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.types.stack, wasm.types.heap,
     wasm.types.wasi, wasm.wasi.hooks,
-    wasm.wasi.preview1.fd.write, wasm.wasi.preview1.proc.exit,
+    wasm.wasi.preview1.fd.read, wasm.wasi.preview1.fd.write, wasm.wasi.preview1.proc.exit,
     wasm.wasi.preview1.fd.prestat, wasm.wasi.preview1.fd.fdstat,
     wasm.wasi.preview1.environ, wasm.wasi.preview1.args,
     wasm.test.framework;
@@ -39,6 +39,68 @@ procedure mock_proc_exit(code: TWASMUInt32);
 begin
     exit_called := true;
     exit_code_captured := code;
+end;
+
+function mock_fd_read(fd : TWASMUInt32; buf : TWASMPUInt8; len : TWASMUInt32) : TWASMUInt32;
+begin
+    if len < 2 then exit(0);
+    buf[0] := ord('O');
+    buf[1] := ord('K');
+    mock_fd_read := 2;
+end;
+
+function call_fd_io(ctx : PWASMProcessContext; iovs, count, resultPtr : TWASMUInt32; reading : TWASMBoolean) : TWASMInt32;
+var
+    os : PWASMStack;
+begin
+    os := ctx^.ExecutionState.Operand_Stack;
+    wasm.types.stack.pushi32(os, 0);
+    wasm.types.stack.pushi32(os, TWASMInt32(iovs));
+    wasm.types.stack.pushi32(os, TWASMInt32(count));
+    wasm.types.stack.pushi32(os, TWASMInt32(resultPtr));
+    if reading then
+        wasm.wasi.preview1.fd.read._WASI_fd_read(ctx)
+    else
+        wasm.wasi.preview1.fd.write._WASI_fd_write(ctx);
+    call_fd_io := wasm.types.stack.popi32(os);
+end;
+
+procedure test_checked_fd_io(ctx : PWASMProcessContext);
+var
+    mem   : PWasmHeap;
+    count : TWASMUInt32;
+    bytes : array[0..2] of TWASMUInt8;
+begin
+    mem := ctx^.ExecutionState.Memory;
+    wasm.types.heap.write_uint32(208, mem, PAGE_SIZE - 1);
+    wasm.types.heap.write_uint32(212, mem, 2);
+    captured_len := 0;
+    assert_i32('invalid later iovec rejects whole write', call_fd_io(ctx, 200, 2, 300, false), WASI_EFAULT);
+    assert_u32('invalid later iovec never invokes write hook', captured_len, 0);
+    assert_i32('invalid result pointer rejects write', call_fd_io(ctx, 200, 1, PAGE_SIZE - 1, false), WASI_EFAULT);
+    assert_u32('invalid result pointer never invokes write hook', captured_len, 0);
+    assert_i32('oversized iovec count is rejected', call_fd_io(ctx, 200, $40000000, 300, false), WASI_EOVERFLOW);
+
+    assert_i32('zero iovecs succeed', call_fd_io(ctx, $FFFFFFFF, 0, 300, false), WASI_ESUCCESS);
+    wasm.types.heap.read_uint32(300, mem, @count);
+    assert_u32('zero iovecs write a zero count', count, 0);
+    assert_u32('zero iovecs never invoke write hook', captured_len, 0);
+
+    expand_heap(mem);
+    wasm.wasi.hooks.register_fd_read(ctx, @mock_fd_read);
+    wasm.types.heap.write_uint32(200, mem, PAGE_SIZE - 1);
+    wasm.types.heap.write_uint32(204, mem, 3);
+    wasm.types.heap.write_uint8(PAGE_SIZE + 1, mem, ord('!'));
+    assert_i32('read buffer can cross a page', call_fd_io(ctx, 200, 1, 300, true), WASI_ESUCCESS);
+    wasm.types.heap.read_uint32(300, mem, @count);
+    assert_u32('cross-page short read reports bytes transferred', count, 2);
+    read_span(mem, PAGE_SIZE - 1, 3, @bytes[0]);
+    assert_u32('cross-page read writes first byte', bytes[0], ord('O'));
+    assert_u32('cross-page read writes second byte', bytes[1], ord('K'));
+    assert_u32('cross-page short read preserves trailing byte', bytes[2], ord('!'));
+    assert_i32('write buffer can cross a page', call_fd_io(ctx, 200, 1, 300, false), WASI_ESUCCESS);
+    assert_u32('cross-page write passes one full vector', captured_len, 3);
+    assert_u32('cross-page write captures last byte', captured_buf[2], ord('!'));
 end;
 
 procedure run;
@@ -91,6 +153,7 @@ begin
     { Check nwritten in memory }
     wasm.types.heap.read_uint32(300, mem, @nwritten);
     assert_u32('fd_write nwritten=2', nwritten, 2);
+    test_checked_fd_io(ctx);
 
     { ------------------------------------------------------------------ }
     { Test 2: fd_write with no hook returns ENOSYS                       }

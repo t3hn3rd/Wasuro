@@ -8,7 +8,7 @@ implementation
 
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
-    wasm.vm, wasm.test.framework, lmemorymanager;
+    wasm.vm, wasm.test.framework, wasm.vm.heap;
 
 procedure run;
 var
@@ -23,9 +23,9 @@ begin
     { Drop an element segment }
     ctx := make_test_context(@code[0], 3);
     ctx^.ExecutionState.ElementSegments^.SegmentCount := 1;
-    ctx^.ExecutionState.ElementSegments^.Segments := PWASMElementSegment(kalloc(sizeof(TWASMElementSegment)));
+    ctx^.ExecutionState.ElementSegments^.Segments := PWASMElementSegment(wasm.vm.heap.alloc(sizeof(TWASMElementSegment)));
     ctx^.ExecutionState.ElementSegments^.Segments[0].FuncCount := 2;
-    ctx^.ExecutionState.ElementSegments^.Segments[0].FuncIndices := TWASMPUInt32(kalloc(2 * sizeof(TWASMUInt32)));
+    ctx^.ExecutionState.ElementSegments^.Segments[0].FuncIndices := TWASMPUInt32(wasm.vm.heap.alloc(2 * sizeof(TWASMUInt32)));
     ctx^.ExecutionState.ElementSegments^.Segments[0].Dropped := false;
     wasm.vm.tick(ctx);
     assert_true('segment dropped', ctx^.ExecutionState.ElementSegments^.Segments[0].Dropped);

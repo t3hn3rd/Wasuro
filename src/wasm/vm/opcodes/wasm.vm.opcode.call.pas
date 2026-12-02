@@ -8,7 +8,7 @@ procedure _WASM_opcode_CallOp(Context : PWASMProcessContext);
 
 implementation
 
-uses wasm.types.leb128, lmemorymanager, wasm.vm.io, wasm.types.builtin, wasm.types.enums,
+uses wasm.types.leb128, wasm.vm.heap, wasm.vm.cleanup, wasm.vm.io, wasm.types.builtin, wasm.types.enums,
      wasm.types.values, wasm.types.sections, wasm.types.stack,
      wasm.types.constants, wasm.vm.control;
 
@@ -70,11 +70,11 @@ begin
     total_count := param_count + decl_count;
 
     { Allocate new locals }
-    new_locals := PWASMLocals(kalloc(sizeof(TWASMLocals)));
+    new_locals := wasm.vm.cleanup.alloc_locals(Context);
     new_locals^.LocalCount := total_count;
     new_locals^.TypeCount  := total_count;
     if total_count > 0 then
-        new_locals^.Locals := PWASMValueEntry(kalloc(sizeof(TWASMValueEntry) * total_count))
+        new_locals^.Locals := PWASMValueEntry(wasm.vm.heap.alloc(sizeof(TWASMValueEntry) * total_count))
     else
         new_locals^.Locals := nil;
 

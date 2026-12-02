@@ -3,7 +3,7 @@ unit wasm.test.framework;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context, wasm.types.heap, wasm.types.stack;
 
 var
@@ -158,8 +158,10 @@ function make_test_context(code : TWASMPUInt8; codeLen : TWASMUInt32) : PWASMPro
 var
     ctx : PWASMProcessContext;
 begin
-    ctx := PWASMProcessContext(kalloc(sizeof(TWASMProcessContext)));
+    ctx := PWASMProcessContext(wasm.vm.heap.alloc(sizeof(TWASMProcessContext)));
     ctx^.ValidBinary := true;
+    ctx^.HostData := nil;
+    ctx^.OwnedLocals := nil;
     ctx^.Version := 1;
     ctx^.ExitCode := 0;
 
@@ -173,27 +175,27 @@ begin
     ctx^.ExecutionState.Control_Stack := wasm.types.stack.newStack(1024);
 
     { Empty globals }
-    ctx^.ExecutionState.Globals := PWASMGlobals(kalloc(sizeof(TWASMGlobals)));
+    ctx^.ExecutionState.Globals := PWASMGlobals(wasm.vm.heap.alloc(sizeof(TWASMGlobals)));
     ctx^.ExecutionState.Globals^.GlobalCount := 0;
     ctx^.ExecutionState.Globals^.Globals := nil;
 
     { Empty tables }
-    ctx^.ExecutionState.Tables := PWASMTables(kalloc(sizeof(TWASMTables)));
+    ctx^.ExecutionState.Tables := PWASMTables(wasm.vm.heap.alloc(sizeof(TWASMTables)));
     ctx^.ExecutionState.Tables^.TableCount := 0;
     ctx^.ExecutionState.Tables^.Tables := nil;
 
     { Empty data segments }
-    ctx^.ExecutionState.DataSegments := PWASMDataSegments(kalloc(sizeof(TWASMDataSegments)));
+    ctx^.ExecutionState.DataSegments := PWASMDataSegments(wasm.vm.heap.alloc(sizeof(TWASMDataSegments)));
     ctx^.ExecutionState.DataSegments^.SegmentCount := 0;
     ctx^.ExecutionState.DataSegments^.Segments := nil;
 
     { Empty element segments }
-    ctx^.ExecutionState.ElementSegments := PWASMElementSegments(kalloc(sizeof(TWASMElementSegments)));
+    ctx^.ExecutionState.ElementSegments := PWASMElementSegments(wasm.vm.heap.alloc(sizeof(TWASMElementSegments)));
     ctx^.ExecutionState.ElementSegments^.SegmentCount := 0;
     ctx^.ExecutionState.ElementSegments^.Segments := nil;
 
     { Empty locals }
-    ctx^.ExecutionState.Locals := PWASMLocals(kalloc(sizeof(TWASMLocals)));
+    ctx^.ExecutionState.Locals := PWASMLocals(wasm.vm.heap.alloc(sizeof(TWASMLocals)));
     ctx^.ExecutionState.Locals^.LocalCount := 0;
     ctx^.ExecutionState.Locals^.TypeCount := 0;
     ctx^.ExecutionState.Locals^.Locals := nil;
@@ -239,7 +241,7 @@ var
 begin
     ctx^.ExecutionState.Locals^.LocalCount := count;
     ctx^.ExecutionState.Locals^.TypeCount := count;
-    ctx^.ExecutionState.Locals^.Locals := PWASMValueEntry(kalloc(sizeof(TWASMValueEntry) * count));
+    ctx^.ExecutionState.Locals^.Locals := PWASMValueEntry(wasm.vm.heap.alloc(sizeof(TWASMValueEntry) * count));
     for i := 0 to count - 1 do begin
         ctx^.ExecutionState.Locals^.Locals[i].ValueType := valType;
         ctx^.ExecutionState.Locals^.Locals[i].i64Value := 0;
@@ -251,7 +253,7 @@ var
     i : TWASMUInt32;
 begin
     ctx^.ExecutionState.Globals^.GlobalCount := count;
-    ctx^.ExecutionState.Globals^.Globals := PWASMGlobalEntry(kalloc(sizeof(TWASMGlobalEntry) * count));
+    ctx^.ExecutionState.Globals^.Globals := PWASMGlobalEntry(wasm.vm.heap.alloc(sizeof(TWASMGlobalEntry) * count));
     for i := 0 to count - 1 do begin
         ctx^.ExecutionState.Globals^.Globals[i].ValueType := valType;
         ctx^.ExecutionState.Globals^.Globals[i].Mutable := mutable;

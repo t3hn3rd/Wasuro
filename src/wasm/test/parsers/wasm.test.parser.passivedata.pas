@@ -9,7 +9,7 @@ implementation
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
     wasm.types.heap, wasm.test.framework,
-    wasm.parser.sections.dataSection, lmemorymanager;
+    wasm.parser.sections.dataSection, wasm.vm.heap;
 
 procedure run;
 var

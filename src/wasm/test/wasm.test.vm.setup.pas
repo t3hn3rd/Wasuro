@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.types.stack, wasm.types.constants,
     wasm.vm.setup,
@@ -29,29 +29,29 @@ begin
     ctx := make_test_context(@code[0], 1);
 
     { Export section }
-    ctx^.Sections.ExportSection := PWASMExportSection(kalloc(sizeof(TWASMExportSection)));
+    ctx^.Sections.ExportSection := PWASMExportSection(wasm.vm.heap.alloc(sizeof(TWASMExportSection)));
     ctx^.Sections.ExportSection^.ExportCount := exportCount;
     if exportCount > 0 then
         ctx^.Sections.ExportSection^.Entries :=
-            PWASMExportEntry(kalloc(sizeof(TWASMExportEntry) * exportCount))
+            PWASMExportEntry(wasm.vm.heap.alloc(sizeof(TWASMExportEntry) * exportCount))
     else
         ctx^.Sections.ExportSection^.Entries := nil;
 
     { Code section }
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := codeCount;
     if codeCount > 0 then
         ctx^.Sections.CodeSection^.Entries :=
-            PWASMCodeEntry(kalloc(sizeof(TWASMCodeEntry) * codeCount))
+            PWASMCodeEntry(wasm.vm.heap.alloc(sizeof(TWASMCodeEntry) * codeCount))
     else
         ctx^.Sections.CodeSection^.Entries := nil;
 
     { Import section (only function imports for now) }
     if importFuncCount > 0 then begin
-        ctx^.Sections.ImportSection := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+        ctx^.Sections.ImportSection := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
         ctx^.Sections.ImportSection^.ImportCount := importFuncCount;
         ctx^.Sections.ImportSection^.Entries :=
-            PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * importFuncCount));
+            PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * importFuncCount));
         for i := 0 to importFuncCount - 1 do
             ctx^.Sections.ImportSection^.Entries[i].Desc.Kind := $00; { function import }
     end;
@@ -64,7 +64,7 @@ procedure set_start_export(exp : PWASMExportEntry; funcIndex : TWASMUInt32);
 var
     name : TWASMPChar;
 begin
-    name := TWASMPChar(kalloc(7));
+    name := TWASMPChar(wasm.vm.heap.alloc(7));
     name[0] := '_'; name[1] := 's'; name[2] := 't';
     name[3] := 'a'; name[4] := 'r'; name[5] := 't';
     name[6] := #0;
@@ -85,7 +85,7 @@ begin
     entry^.Locals.LocalCount := localCount;
     if localCount > 0 then begin
         entry^.Locals.Locals := PWASMValueEntry(
-            kalloc(sizeof(TWASMValueEntry) * localCount));
+            wasm.vm.heap.alloc(sizeof(TWASMValueEntry) * localCount));
         for i := 0 to localCount - 1 do begin
             entry^.Locals.Locals[i].ValueType := vti32;
             entry^.Locals.Locals[i].i64Value  := 0;
@@ -130,7 +130,7 @@ begin
     set_code_entry(@ctx^.Sections.CodeSection^.Entries[0], 0, 0);
     { Export a function named "main" instead of "_start" }
     exp := @ctx^.Sections.ExportSection^.Entries[0];
-    name := TWASMPChar(kalloc(5));
+    name := TWASMPChar(wasm.vm.heap.alloc(5));
     name[0] := 'm'; name[1] := 'a'; name[2] := 'i';
     name[3] := 'n'; name[4] := #0;
     exp^.Name        := name;
@@ -229,10 +229,10 @@ begin
     { Test 11: count_func_imports counts only kind $00                    }
     { ------------------------------------------------------------------ }
     ctx := build_setup_context(0, 0, 0);
-    ctx^.Sections.ImportSection := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    ctx^.Sections.ImportSection := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     ctx^.Sections.ImportSection^.ImportCount := 3;
     ctx^.Sections.ImportSection^.Entries :=
-        PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * 3));
+        PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * 3));
     ctx^.Sections.ImportSection^.Entries[0].Desc.Kind := $00; { function }
     ctx^.Sections.ImportSection^.Entries[1].Desc.Kind := $02; { memory }
     ctx^.Sections.ImportSection^.Entries[2].Desc.Kind := $00; { function }
@@ -268,7 +268,7 @@ begin
     set_code_entry(@ctx^.Sections.CodeSection^.Entries[1], 2, 1);
     { Export 0: memory }
     exp := @ctx^.Sections.ExportSection^.Entries[0];
-    name := TWASMPChar(kalloc(7));
+    name := TWASMPChar(wasm.vm.heap.alloc(7));
     name[0] := 'm'; name[1] := 'e'; name[2] := 'm';
     name[3] := 'o'; name[4] := 'r'; name[5] := 'y';
     name[6] := #0;
@@ -280,7 +280,7 @@ begin
     set_start_export(@ctx^.Sections.ExportSection^.Entries[1], 1);
     { Export 2: another function "foo" }
     exp := @ctx^.Sections.ExportSection^.Entries[2];
-    name := TWASMPChar(kalloc(4));
+    name := TWASMPChar(wasm.vm.heap.alloc(4));
     name[0] := 'f'; name[1] := 'o'; name[2] := 'o';
     name[3] := #0;
     exp^.Name        := name;

@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context, wasm.types.stack,
     wasm.vm, wasm.test.framework;
 
@@ -16,12 +16,12 @@ var
     i: TWASMUInt32;
 begin
     ctx^.ExecutionState.Tables^.TableCount := 1;
-    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance)));
+    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance)));
     ctx^.ExecutionState.Tables^.Tables[0].ElementType := $70;
     ctx^.ExecutionState.Tables^.Tables[0].Size := size;
     ctx^.ExecutionState.Tables^.Tables[0].MaxSize := size;
     ctx^.ExecutionState.Tables^.Tables[0].HasMax := true;
-    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(kalloc(sizeof(TWASMUInt32) * size));
+    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(wasm.vm.heap.alloc(sizeof(TWASMUInt32) * size));
     for i := 0 to size - 1 do
         ctx^.ExecutionState.Tables^.Tables[0].Elements[i] := $FFFFFFFF;
 end;
@@ -32,14 +32,14 @@ procedure setup_call_context(ctx: PWASMProcessContext;
 begin
     ctx^.ExecutionState.Code  := flatCode;
     ctx^.ExecutionState.Limit := flatLen;
-    ctx^.Sections.TypeSection     := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
-    ctx^.Sections.CodeSection     := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.TypeSection     := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.CodeSection     := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.TypeSection^.TypeCount         := 0;
     ctx^.Sections.FunctionSection^.FunctionCount := numFuncs;
-    ctx^.Sections.FunctionSection^.Functions     := PWASMFunction(kalloc(sizeof(TWASMFunction) * numFuncs));
+    ctx^.Sections.FunctionSection^.Functions     := PWASMFunction(wasm.vm.heap.alloc(sizeof(TWASMFunction) * numFuncs));
     ctx^.Sections.CodeSection^.CodeCount         := numFuncs;
-    ctx^.Sections.CodeSection^.Entries           := PWASMCodeEntry(kalloc(sizeof(TWASMCodeEntry) * numFuncs));
+    ctx^.Sections.CodeSection^.Entries           := PWASMCodeEntry(wasm.vm.heap.alloc(sizeof(TWASMCodeEntry) * numFuncs));
 end;
 
 procedure run;

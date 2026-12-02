@@ -3,7 +3,7 @@ unit wasm.parser.sections.dataSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.sections, wasm.types.context, wasm.types.heap;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -25,7 +25,7 @@ var
    segData : TWASMPUInt8;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Data - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -41,7 +41,7 @@ begin
     if ctx^.ExecutionState.DataSegments^.SegmentCount < segCount then begin
         ctx^.ExecutionState.DataSegments^.SegmentCount := segCount;
         if segCount > 0 then
-            ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(kalloc(segCount * sizeof(TWASMDataSegment)))
+            ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(wasm.vm.heap.alloc_zeroed(segCount * sizeof(TWASMDataSegment)))
         else
             ctx^.ExecutionState.DataSegments^.Segments := nil;
     end;
@@ -76,7 +76,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, bend, @dataSize);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Data Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 0 Offset: ');
@@ -86,7 +86,7 @@ begin
             {$ENDIF}
 
             { Store segment data for bulk memory ops }
-            segData := TWASMPUInt8(kalloc(dataSize));
+            segData := TWASMPUInt8(wasm.vm.heap.alloc(dataSize));
             for j := 0 to dataSize - 1 do
                 segData[j] := pos[j];
             ctx^.ExecutionState.DataSegments^.Segments[i].Data := segData;
@@ -104,7 +104,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, bend, @dataSize);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Data Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 1 (passive) Size: ');
@@ -112,7 +112,7 @@ begin
             {$ENDIF}
 
             { Store segment data for bulk memory ops }
-            segData := TWASMPUInt8(kalloc(dataSize));
+            segData := TWASMPUInt8(wasm.vm.heap.alloc(dataSize));
             for j := 0 to dataSize - 1 do begin
                 segData[j] := pos^;
                 Inc(pos);
@@ -146,7 +146,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, bend, @dataSize);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Data Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 2 MemIdx: ');
@@ -158,7 +158,7 @@ begin
             {$ENDIF}
 
             { Store segment data for bulk memory ops }
-            segData := TWASMPUInt8(kalloc(dataSize));
+            segData := TWASMPUInt8(wasm.vm.heap.alloc(dataSize));
             for j := 0 to dataSize - 1 do
                 segData[j] := pos[j];
             ctx^.ExecutionState.DataSegments^.Segments[i].Data := segData;

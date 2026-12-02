@@ -3,7 +3,7 @@ unit wasm.parser.sections.memorySection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.sections, wasm.types.context, wasm.types.heap;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -39,7 +39,7 @@ var
    flags : TWASMUInt32;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Memory - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -52,9 +52,9 @@ begin
     Inc(pos, bytesRead);
 
     { Allocate memory section }
-    ctx^.Sections.MemorySection := PWASMMemorySection(kalloc(sizeof(TWASMMemorySection)));
+    ctx^.Sections.MemorySection := PWASMMemorySection(wasm.vm.heap.alloc(sizeof(TWASMMemorySection)));
     ctx^.Sections.MemorySection^.MemoryCount := memCount;
-    ctx^.Sections.MemorySection^.Memories := PWASMMemoryLimits(kalloc(sizeof(TWASMMemoryLimits) * memCount));
+    ctx^.Sections.MemorySection^.Memories := PWASMMemoryLimits(wasm.vm.heap.alloc(sizeof(TWASMMemoryLimits) * memCount));
 
     for i := 0 to memCount - 1 do begin
         mem := @ctx^.Sections.MemorySection^.Memories[i];
@@ -79,7 +79,7 @@ begin
         while ctx^.ExecutionState.Memory^.PageCount < mem^.InitialPages do
             wasm.types.heap.expand_heap(ctx^.ExecutionState.Memory);
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.parser.sections.elementSection,
     wasm.test.framework;
@@ -40,12 +40,12 @@ begin
     ctx := make_test_context(@buf[0], 9);
     { Set up a table with 8 elements (all uninitialized) }
     ctx^.ExecutionState.Tables^.TableCount := 1;
-    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(kalloc(sizeof(TWASMTableInstance)));
+    ctx^.ExecutionState.Tables^.Tables := PWASMTableInstance(wasm.vm.heap.alloc(sizeof(TWASMTableInstance)));
     ctx^.ExecutionState.Tables^.Tables[0].ElementType := $70;
     ctx^.ExecutionState.Tables^.Tables[0].Size := 8;
     ctx^.ExecutionState.Tables^.Tables[0].MaxSize := 8;
     ctx^.ExecutionState.Tables^.Tables[0].HasMax := true;
-    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(kalloc(sizeof(TWASMUInt32) * 8));
+    ctx^.ExecutionState.Tables^.Tables[0].Elements := TWASMPUInt32(wasm.vm.heap.alloc(sizeof(TWASMUInt32) * 8));
     for i := 0 to 7 do
         ctx^.ExecutionState.Tables^.Tables[0].Elements[i] := $FFFFFFFF;
 

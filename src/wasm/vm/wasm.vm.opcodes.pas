@@ -118,7 +118,7 @@ uses
 
 procedure initializeOpcodeJumpTable(Table: PWASMOpcodeJumpTable);
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     wasm.vm.io.writestringln('[wasm.vm.opcodes] Init Opcode Jump Table.');
     {$ENDIF}
     if (Table = nil) then exit;

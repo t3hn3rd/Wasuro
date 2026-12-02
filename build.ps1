@@ -60,11 +60,12 @@ if ($LASTEXITCODE -ne 0) { exit 1 }
 
 # ── Build ────────────────────────────────────────────────────────────
 $TestFlags = @()
-if ($Test)  { $TestFlags += '-dRUN_TESTS' }
-if ($Debug) { $TestFlags += '-dDEBUG_OUTPUT' }
+if ($Test)  { $TestFlags += '-dWASURO_RUN_TESTS' }
+if ($Debug) { $TestFlags += '-dWASURO_DEBUG_OUTPUT' }
 
 $fpcArgs = @(
     $TestFlags
+    "-dWASURO_EXTERNAL_HEAP"
     "-v0ew"
     "-FE$Bin"
     "-FU$Lib"

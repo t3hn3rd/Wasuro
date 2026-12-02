@@ -23,7 +23,7 @@ function count_func_imports(ctx : PWASMProcessContext) : TWASMUInt32;
 implementation
 
 uses
-    lmemorymanager, wasm.vm.io,
+    wasm.vm.heap, wasm.vm.cleanup, wasm.vm.io,
     wasm.types.enums, wasm.types.values, wasm.types.sections,
     wasm.types.stack, wasm.types.constants, wasm.vm.control;
 
@@ -97,12 +97,12 @@ begin
 
         { --- Allocate locals (_start takes no params, only declared locals) --- }
         decl_count := code_entry^.Locals.LocalCount;
-        new_locals := PWASMLocals(kalloc(sizeof(TWASMLocals)));
+        new_locals := wasm.vm.cleanup.alloc_locals(ctx);
         new_locals^.LocalCount := decl_count;
         new_locals^.TypeCount  := decl_count;
         if decl_count > 0 then begin
             new_locals^.Locals := PWASMValueEntry(
-                kalloc(sizeof(TWASMValueEntry) * decl_count));
+                wasm.vm.heap.alloc(sizeof(TWASMValueEntry) * decl_count));
             for j := 0 to decl_count - 1 do begin
                 new_locals^.Locals[j].ValueType := code_entry^.Locals.Locals[j].ValueType;
                 new_locals^.Locals[j].i64Value  := 0;
@@ -127,7 +127,7 @@ begin
         ctx^.ExecutionState.Locals := new_locals;
         ctx^.ExecutionState.Running := true;
 
-        {$IFDEF DEBUG_OUTPUT}
+        {$IFDEF WASURO_DEBUG_OUTPUT}
         wasm.vm.io.writestring('[wasm.vm.setup] _start found at function index ');
         wasm.vm.io.writeintlnWND(func_idx, 0);
         {$ENDIF}

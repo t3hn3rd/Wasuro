@@ -3,7 +3,7 @@ unit wasm.parser.sections.importSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -71,7 +71,7 @@ var
    i, j : TWASMUInt32;
    limitsFlag : TWASMUInt8;
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Import - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -80,13 +80,13 @@ begin
     bend := TWASMPUInt8(pos + section_length);
 
     { Allocate the import section }
-    ctx^.Sections.ImportSection := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    ctx^.Sections.ImportSection := PWASMImportSection(wasm.vm.heap.alloc_zeroed(sizeof(TWASMImportSection)));
 
     { Read the number of imports }
     bytesRead := read_leb128_to_uint32(pos, bend, @ctx^.Sections.ImportSection^.ImportCount);
     Inc(pos, bytesRead);
 
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     writestring('[wasm.parser]     Import Count: ');
     writeintlnWND(ctx^.Sections.ImportSection^.ImportCount, 0);
     {$ENDIF}
@@ -94,7 +94,7 @@ begin
     if ctx^.Sections.ImportSection^.ImportCount > 0 then begin
         { Allocate entries }
         ctx^.Sections.ImportSection^.Entries := PWASMImportEntry(
-            kalloc(sizeof(TWASMImportEntry) * ctx^.Sections.ImportSection^.ImportCount));
+            wasm.vm.heap.alloc_zeroed(sizeof(TWASMImportEntry) * ctx^.Sections.ImportSection^.ImportCount));
 
         for i := 1 to ctx^.Sections.ImportSection^.ImportCount do begin
             entry := @ctx^.Sections.ImportSection^.Entries[i - 1];
@@ -105,7 +105,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, bend, @entry^.ModuleNameLength);
             Inc(pos, bytesRead);
 
-            entry^.ModuleName := TWASMPChar(kalloc(entry^.ModuleNameLength + 1));
+            entry^.ModuleName := TWASMPChar(wasm.vm.heap.alloc(entry^.ModuleNameLength + 1));
             for j := 0 to entry^.ModuleNameLength - 1 do begin
                 entry^.ModuleName[j] := TWASMChar(pos^);
                 Inc(pos);
@@ -116,7 +116,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, bend, @entry^.FieldNameLength);
             Inc(pos, bytesRead);
 
-            entry^.FieldName := TWASMPChar(kalloc(entry^.FieldNameLength + 1));
+            entry^.FieldName := TWASMPChar(wasm.vm.heap.alloc(entry^.FieldNameLength + 1));
             for j := 0 to entry^.FieldNameLength - 1 do begin
                 entry^.FieldName[j] := TWASMChar(pos^);
                 Inc(pos);
@@ -169,7 +169,7 @@ begin
             end;
         end;
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

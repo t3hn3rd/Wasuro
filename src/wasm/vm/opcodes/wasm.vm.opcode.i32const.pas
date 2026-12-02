@@ -15,7 +15,7 @@ var
      bytesRead, value : TWASMInt32;
 
 begin
-     {$IFDEF DEBUG_OUTPUT}
+     {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestringln('[wasm.vm.opcodes.i32constop] I32ConstOp');
      {$ENDIF}
      Inc(Context^.ExecutionState.IP);

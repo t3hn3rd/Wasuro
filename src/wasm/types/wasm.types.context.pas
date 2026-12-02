@@ -81,6 +81,7 @@ type
       ModuleName  : TWASMPChar;
       FieldName   : TWASMPChar;
       Callback    : TWASMHostFunc;
+      Signature   : PWASMType;
     end;
     PWASMHostFuncEntry = ^TWASMHostFuncEntry;
 
@@ -136,6 +137,12 @@ type
 
     { ---- Process context ---- }
 
+    PWASMOwnedLocals = ^TWASMOwnedLocals;
+    TWASMOwnedLocals = record
+      Locals : TWASMLocals;
+      Next   : PWASMOwnedLocals;
+    end;
+
     TWASMProcessContext = record
       ValidBinary       : TWASMBoolean;
       Version           : TWASMUInt32;
@@ -145,6 +152,8 @@ type
       ResolvedImports   : TWASMResolvedImports;
       WASIHooks         : TWASIHookTable;
       HostFuncRegistry  : TWASMHostFuncRegistry;
+      HostData          : TWASMVoid;
+      OwnedLocals       : PWASMOwnedLocals;
     end;
 
     FProcessWASMOpCode = procedure(Context : PWASMProcessContext);

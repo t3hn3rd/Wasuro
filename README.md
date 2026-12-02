@@ -40,10 +40,10 @@ $env:PATH = "C:\wabt\bin;$env:PATH"
 | Option | Description |
 |--------|-------------|
 | `clean` | Delete `bin/` and `lib/` before building |
-| `test` | Build with the unit test suite enabled (`-dRUN_TESTS`) |
+| `test` | Build with the unit test suite enabled (`-dWASURO_RUN_TESTS`) |
 | `run` | Run `bin\WASURO.exe` after a successful build |
 | `e2e` | Compile and run WAT end-to-end tests (cannot combine with `test`/`run`) |
-| `debug` | Build with verbose diagnostic logging (`-dDEBUG_OUTPUT`) |
+| `debug` | Build with verbose diagnostic logging (`-dWASURO_DEBUG_OUTPUT`) |
 | `help` | Show usage |
 
 Supports both positional args (`.\build.ps1 clean test run`) and PowerShell switches (`.\build.ps1 -Clean -Test -Run`).
@@ -228,6 +228,16 @@ wasm.wasm_register_wasi_preview1(Context);
 wasm.wasm_start(Context);
 ```
 
+Use `wasm_register_host_func_checked` to bind an import to a host callback only when its parameter and result types match a supplied `PWASMType`. Supply a function type with tag `$60` and keep the signature and its arrays alive and unchanged while registered. A nil signature is rejected. The first matching module and field still takes priority. If that registration has a signature mismatch, the import stays unresolved.
+
+### Releasing a VM
+
+Call `wasm_destroy(Context)` to release a context returned by `wasm_load`, including a stopped, failed or partially configured instance. Stop driving the VM and let any host callbacks and guest-memory users finish first. After destroy, discard the context pointer. Passing nil is safe. The module buffer, per-instance host data, and registered names and signatures remain host-owned. Process-wide runtime tables are shared by all instances and live for the runtime's lifetime.
+
+### Per-instance host data
+
+After `wasm_load`, use `wasm_set_host_data(Context, Data)` to attach a host-owned pointer. A custom import callback receives the VM context and can retrieve its pointer with `wasm_get_host_data(Context)`. Each instance starts with nil. Set or clear the pointer while the VM is idle, and keep the data alive until callbacks using it have completed. Wasuro never frees this pointer.
+
 ### Replacing the Emulation Layer
 
 The `src/emu/` directory contains 4 units that abstract the host OS:
@@ -240,6 +250,18 @@ The `src/emu/` directory contains 4 units that abstract the host OS:
 | `wasi.emu.hooks.pas` | WASI hook implementations | Replace with kernel-level hooks (see above) |
 
 To port WASURO to your own kernel, replace these 4 files with implementations backed by your kernel's APIs. Everything under `src/wasm/` is OS-agnostic and should not need modification.
+
+### External type definitions
+
+Compile all Wasuro units with `-dWASURO_EXTERNAL_TYPES` when your platform's Pascal `System` unit already provides the native type names required by `wasm.types.builtin`. Wasuro then gets those definitions from `System`, so the embedder can omit the `types` unit. Without the define, Wasuro imports the existing `types` unit. Asuro can enable this option to remove its empty `types` shim.
+
+This option is independent of `-dWASURO_EXTERNAL_HEAP`. Use separate compiled-unit output directories for different combinations of these defines.
+
+### External heap callbacks
+
+Compile all Wasuro units with `-dWASURO_EXTERNAL_HEAP` and use `wasm.vm.heap` to register an allocator, a copy procedure, and a free procedure with `wasm.vm.heap.register`. Check its result before calling `wasm_init` or other Wasuro APIs. Registration accepts one complete callback set for the lifetime of the runtime. The copy procedure takes source, destination, and byte count, in that order, for non-overlapping ranges. Wasuro skips zero-length copies. The allocator must return usable storage or handle exhaustion in the host, since existing allocation sites expect success.
+
+The external build has no runtime dependency on `lmemorymanager`. The default build continues to use the existing `lmemorymanager.kalloc` and `lmemorymanager.kfree` interface. Use separate compiled-unit output directories when switching build modes.
 
 ---
 

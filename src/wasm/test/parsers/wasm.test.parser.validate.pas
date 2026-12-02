@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.context, wasm.types.sections,
     wasm.test.framework, wasm.parser.validate;
 
@@ -44,7 +44,7 @@ begin
     ctx := make_test_context(nil, 0);
     ctx^.ValidBinary := true;
     ctx^.Version := 1;
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 1;
     ctx^.Sections.CodeSection := nil;
     valid := validate_module(ctx, errMsg);
@@ -54,13 +54,13 @@ begin
     ctx := make_test_context(nil, 0);
     ctx^.ValidBinary := true;
     ctx^.Version := 1;
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 1;
-    ctx^.Sections.FunctionSection^.Functions := PWASMFunction(kalloc(sizeof(TWASMFunction)));
+    ctx^.Sections.FunctionSection^.Functions := PWASMFunction(wasm.vm.heap.alloc(sizeof(TWASMFunction)));
     ctx^.Sections.FunctionSection^.Functions[0].Index := 0;
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 1;
-    ctx^.Sections.TypeSection := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.TypeSection := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
     ctx^.Sections.TypeSection^.TypeCount := 1;
     valid := validate_module(ctx, errMsg);
     assert_true('matching counts valid', valid);
@@ -69,9 +69,9 @@ begin
     ctx := make_test_context(nil, 0);
     ctx^.ValidBinary := true;
     ctx^.Version := 1;
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 2;
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 1;
     valid := validate_module(ctx, errMsg);
     assert_true('mismatched counts fails', not valid);

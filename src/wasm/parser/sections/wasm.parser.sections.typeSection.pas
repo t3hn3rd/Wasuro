@@ -3,7 +3,7 @@ unit wasm.parser.sections.typeSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -60,14 +60,14 @@ var
 
 begin
      
-     {$IFDEF DEBUG_OUTPUT}
+     {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Type - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
      {$ENDIF}
      pos:= buffer;
 
      // Initialize the type section
-     ctx^.Sections.TypeSection:= PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+     ctx^.Sections.TypeSection:= PWASMTypeSection(wasm.vm.heap.alloc_zeroed(sizeof(TWASMTypeSection)));
      ctx^.Sections.TypeSection^.TypeCount:= 0;
 
      // Read the number of function wasm.types.builtin
@@ -77,7 +77,7 @@ begin
      // Read the function wasm.types.builtin
      if(ctx^.Sections.TypeSection^.TypeCount > 0) then begin
           // Allocate the first type
-          ctx^.Sections.TypeSection^.Types:= PWASMType(kalloc(sizeof(TWASMType) * ctx^.Sections.TypeSection^.TypeCount));
+          ctx^.Sections.TypeSection^.Types:= PWASMType(wasm.vm.heap.alloc_zeroed(sizeof(TWASMType) * ctx^.Sections.TypeSection^.TypeCount));
 
           // Read the function wasm.types.builtin
           for parsedTypes:=1 to ctx^.Sections.TypeSection^.TypeCount do begin
@@ -96,7 +96,7 @@ begin
 
                // Read the parameter wasm.types.builtin
                if(currentType^.ParamCount > 0) then begin
-                    currentType^.ParamTypes:= PWASMParam(kalloc(sizeof(TWASMParam) * currentType^.ParamCount));
+                    currentType^.ParamTypes:= PWASMParam(wasm.vm.heap.alloc(sizeof(TWASMParam) * currentType^.ParamCount));
                     for i:=1 to currentType^.ParamCount do begin
                          currentParam:= @currentType^.ParamTypes[i - 1];
                          currentParam^.ValueType:= TWasmValueType(pos^);
@@ -110,7 +110,7 @@ begin
 
                // Read the return wasm.types.builtin
                if(currentType^.ReturnCount > 0) then begin
-                    currentType^.ReturnTypes:= PWASMParam(kalloc(sizeof(TWASMParam) * currentType^.ReturnCount));
+                    currentType^.ReturnTypes:= PWASMParam(wasm.vm.heap.alloc(sizeof(TWASMParam) * currentType^.ReturnCount));
                     for i:=1 to currentType^.ReturnCount do begin
                          currentParam:= @currentType^.ReturnTypes[i - 1];
                          currentParam^.ValueType:= TWasmValueType(pos^);
@@ -121,7 +121,7 @@ begin
      end;
 
      // Walk the wasm.types.builtin
-     {$IFDEF DEBUG_OUTPUT}
+     {$IFDEF WASURO_DEBUG_OUTPUT}
      walk(ctx);
      {$ENDIF}
 end;

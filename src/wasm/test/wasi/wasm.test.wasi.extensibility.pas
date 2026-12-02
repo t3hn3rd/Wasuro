@@ -13,7 +13,8 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.types.stack,
     wasm.wasi.registry,
@@ -55,22 +56,30 @@ begin
     wasm.types.stack.pushi32(Context^.ExecutionState.Operand_Stack, 0);
 end;
 
-{ Helper: allocate a null-terminated string via kalloc }
+{ Helper: allocate a null-terminated string via wasm.vm.heap.alloc }
 function make_pchar(s : TWASMPChar; len : TWASMUInt32) : TWASMPChar;
 var
     p : TWASMPChar;
     i : TWASMUInt32;
 begin
-    p := TWASMPChar(kalloc(len + 1));
+    p := TWASMPChar(wasm.vm.heap.alloc(len + 1));
     for i := 0 to len - 1 do
         p[i] := s[i];
     p[len] := #0;
     make_pchar := p;
 end;
 
+procedure increment_host_counter(ctx : PWASMProcessContext);
+begin
+    inc(TWASMPUInt32(wasm.wasm_get_host_data(ctx))^);
+end;
+
 procedure run;
 var
     ctx         : PWASMProcessContext;
+    otherCtx    : PWASMProcessContext;
+    counter     : TWASMUInt32;
+    otherCount  : TWASMUInt32;
     importSec   : PWASMImportSection;
     code        : array[0..3] of TWASMUInt8;
     mDisplay, fClear      : TWASMPChar;
@@ -108,9 +117,9 @@ begin
     { ------------------------------------------------------------------ }
     { Test 2: Resolve imports from mixed modules                         }
     { ------------------------------------------------------------------ }
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 4;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * 4));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * 4));
 
     { Import 0: wasuro_display.clear_screen }
     importSec^.Entries[0].ModuleName := mDisplay;
@@ -195,9 +204,9 @@ begin
 
     assert_u32('2 init entries from 2 modules', ctx^.HostFuncRegistry.Count, 2);
 
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 2;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * 2));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * 2));
 
     { Import 0: wasuro_display.init }
     importSec^.Entries[0].ModuleName := mDisplay;
@@ -246,12 +255,11 @@ begin
     { ------------------------------------------------------------------ }
     code[0] := $0B;
     ctx := make_test_context(@code[0], 1);
-    wasm.wasi.registry.register_host_func(ctx,
-        mDisplay, fClear, @mock_display_clear);
+    wasm.wasm_register_host_func(ctx, mDisplay, fClear, @increment_host_counter);
 
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 3;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * 3));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * 3));
 
     { Entry 0: memory import (Kind=$02) — should be skipped }
     importSec^.Entries[0].Desc.Kind := $02;
@@ -280,6 +288,27 @@ begin
 
     assert_u32('only 1 func import among 3 entries', ctx^.ResolvedImports.Count, 1);
     assert_true('custom func import resolved', ctx^.ResolvedImports.Imports[0].IsResolved);
+
+    otherCtx := make_test_context(@code[0], 1);
+    otherCtx^.Sections.ImportSection := importSec;
+    wasm.wasm_register_host_func(otherCtx, mDisplay, fClear, @increment_host_counter);
+    wasm.wasm_resolve_imports(otherCtx);
+
+    counter := 0;
+    otherCount := 10;
+    wasm.wasm_set_host_data(ctx, TWASMVoid(@counter));
+    wasm.wasm_set_host_data(otherCtx, TWASMVoid(@otherCount));
+    ctx^.ResolvedImports.Imports[0].Callback(ctx);
+    otherCtx^.ResolvedImports.Imports[0].Callback(otherCtx);
+    ctx^.ResolvedImports.Imports[0].Callback(ctx);
+    assert_u32('shared callback updates first VM host data', counter, 2);
+    assert_u32('shared callback updates second VM host data', otherCount, 11);
+
+    wasm.wasm_set_host_data(ctx, nil);
+    assert_true('host data can be cleared', wasm.wasm_get_host_data(ctx) = nil);
+    assert_true('clearing one VM leaves the other VM host data attached',
+        wasm.wasm_get_host_data(otherCtx) = TWASMVoid(@otherCount));
+    wasm.wasm_set_host_data(otherCtx, nil);
 
     test_end;
 end;

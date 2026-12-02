@@ -3,7 +3,7 @@ unit wasm.parser.sections.elementSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -23,7 +23,7 @@ var
     tables: PWASMTables;
     indices: TWASMPUInt32;
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Element - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -35,7 +35,7 @@ begin
     bytesRead := read_leb128_to_uint32(pos, buf_end, @seg_count);
     Inc(pos, bytesRead);
 
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     writestring('[wasm.parser]     Element Segments: ');
     writeintlnWND(seg_count, 0);
     {$ENDIF}
@@ -45,7 +45,7 @@ begin
     { Allocate element segments storage }
     ctx^.ExecutionState.ElementSegments^.SegmentCount := seg_count;
     if seg_count > 0 then
-        ctx^.ExecutionState.ElementSegments^.Segments := PWASMElementSegment(kalloc(seg_count * sizeof(TWASMElementSegment)))
+        ctx^.ExecutionState.ElementSegments^.Segments := PWASMElementSegment(wasm.vm.heap.alloc(seg_count * sizeof(TWASMElementSegment)))
     else
         ctx^.ExecutionState.ElementSegments^.Segments := nil;
 
@@ -79,7 +79,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, buf_end, @func_count);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 0 Offset: ');
@@ -89,7 +89,7 @@ begin
             {$ENDIF}
 
             { Store segment data }
-            indices := TWASMPUInt32(kalloc(func_count * sizeof(TWASMUInt32)));
+            indices := TWASMPUInt32(wasm.vm.heap.alloc(func_count * sizeof(TWASMUInt32)));
             for j := 0 to func_count - 1 do begin
                 bytesRead := read_leb128_to_uint32(pos, buf_end, @func_idx);
                 Inc(pos, bytesRead);
@@ -118,7 +118,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, buf_end, @func_count);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 1 (passive) Kind: ');
@@ -127,7 +127,7 @@ begin
             writeintlnWND(func_count, 0);
             {$ENDIF}
 
-            indices := TWASMPUInt32(kalloc(func_count * sizeof(TWASMUInt32)));
+            indices := TWASMPUInt32(wasm.vm.heap.alloc(func_count * sizeof(TWASMUInt32)));
             for j := 0 to func_count - 1 do begin
                 bytesRead := read_leb128_to_uint32(pos, buf_end, @func_idx);
                 Inc(pos, bytesRead);
@@ -161,7 +161,7 @@ begin
             bytesRead := read_leb128_to_uint32(pos, buf_end, @func_count);
             Inc(pos, bytesRead);
 
-            {$IFDEF DEBUG_OUTPUT}
+            {$IFDEF WASURO_DEBUG_OUTPUT}
             writestring('[wasm.parser]     Segment ');
             writeintWND(i, 0);
             writestring(' - Mode: 2 Table: ');
@@ -172,7 +172,7 @@ begin
             writeintlnWND(func_count, 0);
             {$ENDIF}
 
-            indices := TWASMPUInt32(kalloc(func_count * sizeof(TWASMUInt32)));
+            indices := TWASMPUInt32(wasm.vm.heap.alloc(func_count * sizeof(TWASMUInt32)));
             for j := 0 to func_count - 1 do begin
                 bytesRead := read_leb128_to_uint32(pos, buf_end, @func_idx);
                 Inc(pos, bytesRead);

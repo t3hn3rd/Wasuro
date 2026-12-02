@@ -3,7 +3,7 @@ unit wasm.parser.sections.codeSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -72,7 +72,7 @@ var
    totalSize: TWASMUInt32;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Code - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -82,7 +82,7 @@ begin
     bend:= TWASMPUInt8(pos + section_length);
 
     // Initialize the code section
-    ctx^.Sections.CodeSection:= PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection:= PWASMCodeSection(wasm.vm.heap.alloc_zeroed(sizeof(TWASMCodeSection)));
 
     // Read the number of functions
     bytesRead:= read_leb128_to_uint32(pos, bend, @ctx^.Sections.CodeSection^.CodeCount);
@@ -91,7 +91,7 @@ begin
     // Read the code entries
     if(ctx^.Sections.CodeSection^.CodeCount > 0) then begin
         // Allocate the first code entry
-        ctx^.Sections.CodeSection^.Entries:= PWASMCodeEntry(kalloc(sizeof(TWASMCodeEntry) * ctx^.Sections.CodeSection^.CodeCount));
+        ctx^.Sections.CodeSection^.Entries:= PWASMCodeEntry(wasm.vm.heap.alloc_zeroed(sizeof(TWASMCodeEntry) * ctx^.Sections.CodeSection^.CodeCount));
 
         // Read the code entries
         for i:=1 to ctx^.Sections.CodeSection^.CodeCount do begin
@@ -134,7 +134,7 @@ begin
                 currentEntry^.CodeIndex:= 0;
 
                 // Allocate the locals
-                currentEntry^.Locals.Locals:= PWASMValueEntry(kalloc(sizeof(TWASMValueEntry) * localCount));
+                currentEntry^.Locals.Locals:= PWASMValueEntry(wasm.vm.heap.alloc(sizeof(TWASMValueEntry) * localCount));
                 localIndex:= 0;
                 for j:=1 to currentEntry^.Locals.TypeCount do begin
                     // Read the count of locals of this type
@@ -160,7 +160,7 @@ begin
             end;
 
             // Read the code
-            currentEntry^.Code:= TWASMPUInt8(kalloc(currentEntry^.CodeLength));
+            currentEntry^.Code:= TWASMPUInt8(wasm.vm.heap.alloc(currentEntry^.CodeLength));
             for j:=1 to currentEntry^.CodeLength do begin
                 currentEntry^.Code[j - 1]:= pos^;
                 inc(pos);
@@ -173,7 +173,7 @@ begin
             totalSize:= totalSize + currentEntry^.CodeLength;
         end;
 
-        ctx^.ExecutionState.Code:= TWASMPUInt8(kalloc(totalSize));
+        ctx^.ExecutionState.Code:= TWASMPUInt8(wasm.vm.heap.alloc(totalSize));
         ctx^.ExecutionState.Limit:= totalSize;
         localpos:= ctx^.ExecutionState.Code;
         for i:=1 to ctx^.Sections.CodeSection^.CodeCount do begin
@@ -185,7 +185,7 @@ begin
             end;
         end;
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

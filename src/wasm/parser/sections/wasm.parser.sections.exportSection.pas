@@ -3,7 +3,7 @@ unit wasm.parser.sections.exportSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -36,7 +36,7 @@ var
    i,j : TWASMUInt32;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Export - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -46,7 +46,7 @@ begin
     bend:= TWASMPUInt8(pos + section_length);
 
     // Initialize the export section
-    ctx^.Sections.ExportSection:= PWASMExportSection(kalloc(sizeof(TWASMExportSection)));
+    ctx^.Sections.ExportSection:= PWASMExportSection(wasm.vm.heap.alloc_zeroed(sizeof(TWASMExportSection)));
 
     // Read the number of functions
     bytesRead:= read_leb128_to_uint32(pos, bend, @ctx^.Sections.ExportSection^.ExportCount);
@@ -55,7 +55,7 @@ begin
     // Read the export entries
     if(ctx^.Sections.ExportSection^.ExportCount > 0) then begin
         // Allocate the first export entry
-        ctx^.Sections.ExportSection^.Entries:= PWASMExportEntry(kalloc(sizeof(TWASMExportEntry) * ctx^.Sections.ExportSection^.ExportCount));
+        ctx^.Sections.ExportSection^.Entries:= PWASMExportEntry(wasm.vm.heap.alloc_zeroed(sizeof(TWASMExportEntry) * ctx^.Sections.ExportSection^.ExportCount));
 
         // Read the export entries
         for i:=1 to ctx^.Sections.ExportSection^.ExportCount do begin
@@ -71,7 +71,7 @@ begin
             inc(pos, bytesRead);
 
             // Read the export name
-            currentEntry^.Name:= TWASMPChar(kalloc(currentEntry^.NameLength + 1));
+            currentEntry^.Name:= TWASMPChar(wasm.vm.heap.alloc(currentEntry^.NameLength + 1));
             for j:=0 to currentEntry^.NameLength - 1 do begin
                 currentEntry^.Name[j]:= TWASMChar(pos^);
                 inc(pos);
@@ -87,7 +87,7 @@ begin
             inc(pos, bytesRead);
         end;
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

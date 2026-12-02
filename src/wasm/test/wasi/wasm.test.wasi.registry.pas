@@ -7,7 +7,8 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.types.stack,
     wasm.types.wasi,
@@ -35,6 +36,52 @@ procedure mock_host_push42(Context : PWASMProcessContext);
 begin
     mock_called := true;
     wasm.types.stack.pushi32(Context^.ExecutionState.Operand_Stack, 42);
+end;
+
+procedure test_checked_registration;
+var
+    ctx          : PWASMProcessContext;
+    code         : TWASMUInt8;
+    importSec    : TWASMImportSection;
+    entries      : array[0..2] of TWASMImportEntry;
+    typeSec      : TWASMTypeSection;
+    signatures   : array[0..1] of TWASMType;
+    resultTypes  : array[0..1] of TWASMParam;
+    i            : TWASMUInt32;
+begin
+    code := $0B;
+    ctx := make_test_context(@code, 1);
+    resultTypes[0].ValueType := vti32;
+    resultTypes[1].ValueType := vti64;
+    for i := 0 to 1 do begin
+        signatures[i]._type := $60;
+        signatures[i].ParamCount := 0;
+        signatures[i].ParamTypes := nil;
+        signatures[i].ReturnCount := 1;
+        signatures[i].ReturnTypes := @resultTypes[i];
+    end;
+    typeSec.TypeCount := 2;
+    typeSec.Types := @signatures[0];
+    ctx^.Sections.TypeSection := @typeSec;
+
+    for i := 0 to 2 do begin
+        entries[i].Desc.Kind := $00;
+        entries[i].Desc.TypeIndex := i;
+        entries[i].ModuleName := 'mod';
+        entries[i].FieldName := 'checked';
+    end;
+    importSec.ImportCount := 3;
+    importSec.Entries := @entries[0];
+    ctx^.Sections.ImportSection := @importSec;
+
+    wasm.wasm_register_host_func_checked(ctx, 'mod', 'checked', @mock_host_push42, @signatures[0]);
+    wasm.wasi.registry.register_host_func(ctx, 'mod', 'checked', @mock_host_push42);
+    wasm.wasi.registry.resolve_imports(ctx);
+    assert_true('matching signature resolves', ctx^.ResolvedImports.Imports[0].IsResolved);
+    assert_bool('mismatched signature does not fall through to later registration',
+        ctx^.ResolvedImports.Imports[1].IsResolved, false);
+    assert_bool('out-of-range signature index stays unresolved',
+        ctx^.ResolvedImports.Imports[2].IsResolved, false);
 end;
 
 procedure run;
@@ -68,12 +115,12 @@ begin
     { Test 2: resolve_imports with matching imports                       }
     { ------------------------------------------------------------------ }
     { Build an import section with 1 function import }
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 1;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry)));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry)));
 
     { wasi_snapshot_preview1.fd_write }
-    modName1 := TWASMPChar(kalloc(26));
+    modName1 := TWASMPChar(wasm.vm.heap.alloc(26));
     modName1[0]  := 'w'; modName1[1]  := 'a'; modName1[2]  := 's';
     modName1[3]  := 'i'; modName1[4]  := '_'; modName1[5]  := 's';
     modName1[6]  := 'n'; modName1[7]  := 'a'; modName1[8]  := 'p';
@@ -83,7 +130,7 @@ begin
     modName1[18] := 'i'; modName1[19] := 'e'; modName1[20] := 'w';
     modName1[21] := '1'; modName1[22] := #0;
 
-    fieldName1 := TWASMPChar(kalloc(9));
+    fieldName1 := TWASMPChar(wasm.vm.heap.alloc(9));
     fieldName1[0] := 'f'; fieldName1[1] := 'd'; fieldName1[2] := '_';
     fieldName1[3] := 'w'; fieldName1[4] := 'r'; fieldName1[5] := 'i';
     fieldName1[6] := 't'; fieldName1[7] := 'e'; fieldName1[8] := #0;
@@ -120,15 +167,15 @@ begin
     wasm.wasi.registry.register_host_func(ctx,
         'wasi_snapshot_preview1', 'fd_write', @mock_host_push42);
 
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 1;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry)));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry)));
 
     { env.unknown_func — not registered }
-    modName2 := TWASMPChar(kalloc(4));
+    modName2 := TWASMPChar(wasm.vm.heap.alloc(4));
     modName2[0] := 'e'; modName2[1] := 'n'; modName2[2] := 'v'; modName2[3] := #0;
 
-    fieldName2 := TWASMPChar(kalloc(13));
+    fieldName2 := TWASMPChar(wasm.vm.heap.alloc(13));
     fieldName2[0]  := 'u'; fieldName2[1]  := 'n'; fieldName2[2]  := 'k';
     fieldName2[3]  := 'n'; fieldName2[4]  := 'o'; fieldName2[5]  := 'w';
     fieldName2[6]  := 'n'; fieldName2[7]  := '_'; fieldName2[8]  := 'f';
@@ -155,9 +202,9 @@ begin
     code[0] := $0B;
     ctx := make_test_context(@code[0], 1);
 
-    importSec := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    importSec := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     importSec^.ImportCount := 3;
-    importSec^.Entries := PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * 3));
+    importSec^.Entries := PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * 3));
 
     { Entry 0: function import }
     importSec^.Entries[0].Desc.Kind := $00;
@@ -226,6 +273,7 @@ begin
     ctx := make_test_context(@code[0], 1);
     assert_u32('new ctx registry is empty', ctx^.HostFuncRegistry.Count, 0);
 
+    test_checked_registration;
     test_end;
 end;
 

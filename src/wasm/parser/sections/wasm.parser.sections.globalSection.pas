@@ -3,7 +3,7 @@ unit wasm.parser.sections.globalSection;
 interface
 
 uses
-    wasm.types.builtin, lmemorymanager, wasm.vm.io, wasm.types.leb128,
+    wasm.types.builtin, wasm.vm.heap, wasm.vm.io, wasm.types.leb128,
     wasm.types.enums, wasm.types.sections, wasm.types.context;
 
 procedure handle(buffer: TWASMPUInt8; section_length: TWASMUInt32; ctx: PWASMProcessContext);
@@ -49,7 +49,7 @@ var
    tmpU64 : TWASMUInt64;
 
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
      wasm.vm.io.writestring('[wasm.parser] Handle Section: Global - Size: ');
      wasm.vm.io.writeintlnWND(section_length, 0);
     {$ENDIF}
@@ -62,9 +62,8 @@ begin
     Inc(pos, bytesRead);
 
     { Allocate globals on ExecutionState }
-    ctx^.ExecutionState.Globals := PWASMGlobals(kalloc(sizeof(TWASMGlobals)));
     ctx^.ExecutionState.Globals^.GlobalCount := globalCount;
-    ctx^.ExecutionState.Globals^.Globals := PWASMGlobalEntry(kalloc(sizeof(TWASMGlobalEntry) * globalCount));
+    ctx^.ExecutionState.Globals^.Globals := PWASMGlobalEntry(wasm.vm.heap.alloc(sizeof(TWASMGlobalEntry) * globalCount));
 
     for i := 0 to globalCount - 1 do begin
         entry := @ctx^.ExecutionState.Globals^.Globals[i];
@@ -117,7 +116,7 @@ begin
         if (pos < bend) and (pos^ = $0B) then
             Inc(pos);
     end;
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     walk(ctx);
     {$ENDIF}
 end;

@@ -8,7 +8,7 @@ procedure _WASM_opcode_TableGrowOp(Context : PWASMProcessContext);
 
 implementation
 
-uses wasm.types.builtin, wasm.types.stack, wasm.types.leb128, lmemorymanager;
+uses wasm.types.builtin, wasm.types.stack, wasm.types.leb128, wasm.vm.heap;
 
 { table.grow x: [val, n] -> [i32]
   Grow table x by n elements, initializing with val.
@@ -50,7 +50,7 @@ begin
     end;
 
     { Allocate new elements array }
-    new_elems := TWASMPUInt32(kalloc(new_size * sizeof(TWASMUInt32)));
+    new_elems := TWASMPUInt32(wasm.vm.heap.alloc(new_size * sizeof(TWASMUInt32)));
     if new_elems = nil then begin
         wasm.types.stack.pushi32(Context^.ExecutionState.Operand_Stack, -1);
         exit;
@@ -64,6 +64,8 @@ begin
     for i := old_size to new_size - 1 do
         new_elems[i] := TWASMUInt32(val);
 
+    if Context^.ExecutionState.Tables^.Tables[table_idx].Elements <> nil then
+        wasm.vm.heap.free(TWASMVoid(Context^.ExecutionState.Tables^.Tables[table_idx].Elements));
     Context^.ExecutionState.Tables^.Tables[table_idx].Elements := new_elems;
     Context^.ExecutionState.Tables^.Tables[table_idx].Size := new_size;
 

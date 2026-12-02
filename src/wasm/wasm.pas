@@ -16,7 +16,8 @@ interface
 
 uses
     wasm.types.builtin,
-    wasm.types.context;
+    wasm.types.context,
+    wasm.types.sections;
 
 { ---- One-time initialization ----------------------------------------- }
 
@@ -29,6 +30,17 @@ procedure wasm_init;
   Returns a fully initialized PWASMProcessContext.
   Check ctx^.ValidBinary for parse success. }
 function wasm_load(buffer, buffer_end : TWASMPUInt8) : PWASMProcessContext;
+
+{ Release a VM returned by wasm_load, including an invalid or unfinished VM.
+  Stop driving it and wait for all host callbacks and guest-memory users to
+  finish first. The host retains its module buffer and all registered data.
+  Pass nil for a no-op. The caller must discard a destroyed context pointer. }
+procedure wasm_destroy(ctx : PWASMProcessContext);
+
+{ Borrowed host data. Set while the VM is idle, and keep the data valid
+  until callbacks using it have completed. Pass nil to clear it. }
+procedure wasm_set_host_data(ctx : PWASMProcessContext; data : TWASMVoid);
+function wasm_get_host_data(ctx : PWASMProcessContext) : TWASMVoid;
 
 { ---- WASI hook registration ----------------------------------------- }
 
@@ -62,6 +74,11 @@ procedure wasm_register_wasi_preview1(ctx : PWASMProcessContext);
 procedure wasm_register_host_func(ctx : PWASMProcessContext;
                                   module_name, field_name : TWASMPChar;
                                   callback : TWASMHostFunc);
+
+{ Register a typed import. The function signature and its arrays are borrowed
+  and must stay valid and unchanged while the registration exists. A mismatch
+  leaves the import unresolved, including when a later registration matches. }
+procedure wasm_register_host_func_checked(ctx : PWASMProcessContext; module_name, field_name : TWASMPChar; callback : TWASMHostFunc; signature : PWASMType);
 
 { ---- Import resolution ----------------------------------------------- }
 
@@ -97,9 +114,11 @@ implementation
 uses
     wasm.vm.io,
     wasm.types.stack,
+    wasm.vm.heap,
     wasm.parser,
     wasm.vm,
     wasm.vm.setup,
+    wasm.vm.cleanup,
     wasm.wasi.hooks,
     wasm.wasi.registry,
     wasm.wasi.preview1;
@@ -108,6 +127,7 @@ uses
 
 procedure wasm_init;
 begin
+    if not wasm.vm.heap.ready then exit;
     wasm.vm.init;
 end;
 
@@ -115,7 +135,23 @@ end;
 
 function wasm_load(buffer, buffer_end : TWASMPUInt8) : PWASMProcessContext;
 begin
+    if not wasm.vm.heap.ready then exit(nil);
     wasm_load := wasm.parser.parse(buffer, buffer_end);
+end;
+
+procedure wasm_destroy(ctx : PWASMProcessContext);
+begin
+    wasm.vm.cleanup.destroy_context(ctx);
+end;
+
+procedure wasm_set_host_data(ctx : PWASMProcessContext; data : TWASMVoid);
+begin
+    ctx^.HostData := data;
+end;
+
+function wasm_get_host_data(ctx : PWASMProcessContext) : TWASMVoid;
+begin
+    wasm_get_host_data := ctx^.HostData;
 end;
 
 { ---- WASI hook registration ----------------------------------------- }
@@ -194,6 +230,11 @@ procedure wasm_register_host_func(ctx : PWASMProcessContext;
                                   callback : TWASMHostFunc);
 begin
     wasm.wasi.registry.register_host_func(ctx, module_name, field_name, callback);
+end;
+
+procedure wasm_register_host_func_checked(ctx : PWASMProcessContext; module_name, field_name : TWASMPChar; callback : TWASMHostFunc; signature : PWASMType);
+begin
+    wasm.wasi.registry.register_host_func_checked(ctx, module_name, field_name, callback, signature);
 end;
 
 { ---- Import resolution ----------------------------------------------- }

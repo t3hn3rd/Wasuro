@@ -11,7 +11,7 @@ procedure _WASM_opcode_FCPrefix(Context : PWASMProcessContext);
 implementation
 
 uses
-    wasm.vm.io, wasm.types.leb128, lmemorymanager,
+    wasm.vm.io, wasm.types.leb128, wasm.vm.heap,
     { Saturating truncation }
     wasm.vm.opcode.i32truncsatf32s, wasm.vm.opcode.i32truncsatf32u,
     wasm.vm.opcode.i32truncsatf64s, wasm.vm.opcode.i32truncsatf64u,
@@ -37,10 +37,10 @@ end;
 procedure init();
 var i : TWASMUInt32;
 begin
-    {$IFDEF DEBUG_OUTPUT}
+    {$IFDEF WASURO_DEBUG_OUTPUT}
     wasm.vm.io.writestringln('[wasm.vm.opcodes.fc] Init FC Jump Table.');
     {$ENDIF}
-    FCJumpTable := PWASMFCOpcodeJumpTable(kalloc(sizeof(TWASMFCOpcodeJumpTable)));
+    FCJumpTable := PWASMFCOpcodeJumpTable(wasm.vm.heap.alloc(sizeof(TWASMFCOpcodeJumpTable)));
 
     { Default all to unimplemented }
     for i := 0 to 255 do

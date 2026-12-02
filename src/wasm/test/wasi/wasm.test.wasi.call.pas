@@ -7,7 +7,7 @@ procedure run;
 implementation
 
 uses
-    wasm.types.builtin, lmemorymanager,
+    wasm.types.builtin, wasm.vm.heap,
     wasm.types.enums, wasm.types.values, wasm.types.sections, wasm.types.context,
     wasm.types.stack,
     wasm.wasi.registry,
@@ -31,10 +31,10 @@ end;
 procedure setup_import_section(ctx: PWASMProcessContext;
                                numImports: TWASMUInt32);
 begin
-    ctx^.Sections.ImportSection := PWASMImportSection(kalloc(sizeof(TWASMImportSection)));
+    ctx^.Sections.ImportSection := PWASMImportSection(wasm.vm.heap.alloc(sizeof(TWASMImportSection)));
     ctx^.Sections.ImportSection^.ImportCount := numImports;
     ctx^.Sections.ImportSection^.Entries :=
-        PWASMImportEntry(kalloc(sizeof(TWASMImportEntry) * numImports));
+        PWASMImportEntry(wasm.vm.heap.alloc(sizeof(TWASMImportEntry) * numImports));
 end;
 
 procedure set_func_import(sec: PWASMImportSection; idx: TWASMUInt32;
@@ -82,16 +82,16 @@ begin
     returns[0].ValueType := vti32;
     types[0].ReturnTypes := @returns[0];
 
-    ctx^.Sections.TypeSection := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.TypeSection := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
     ctx^.Sections.TypeSection^.TypeCount := 1;
     ctx^.Sections.TypeSection^.Types := @types[0];
 
     { No local functions }
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 0;
     ctx^.Sections.FunctionSection^.Functions := nil;
 
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 0;
     ctx^.Sections.CodeSection^.Entries := nil;
 
@@ -130,15 +130,15 @@ begin
     returns[0].ValueType := vti32;
     types[0].ReturnTypes := @returns[0];
 
-    ctx^.Sections.TypeSection := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.TypeSection := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
     ctx^.Sections.TypeSection^.TypeCount := 1;
     ctx^.Sections.TypeSection^.Types := @types[0];
 
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 0;
     ctx^.Sections.FunctionSection^.Functions := nil;
 
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 0;
     ctx^.Sections.CodeSection^.Entries := nil;
 
@@ -163,7 +163,7 @@ begin
     setup_import_section(ctx, 1);
     set_func_import(ctx^.Sections.ImportSection, 0, 'env', 'missing', 0);
 
-    ctx^.Sections.TypeSection := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.TypeSection := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
     ctx^.Sections.TypeSection^.TypeCount := 1;
     types[0]._type       := $60;
     types[0].ParamCount  := 0;
@@ -172,11 +172,11 @@ begin
     types[0].ReturnTypes := nil;
     ctx^.Sections.TypeSection^.Types := @types[0];
 
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 0;
     ctx^.Sections.FunctionSection^.Functions := nil;
 
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 0;
     ctx^.Sections.CodeSection^.Entries := nil;
 
@@ -223,19 +223,19 @@ begin
     types[1].ReturnCount := 1;
     types[1].ReturnTypes := @returns[0];
 
-    ctx^.Sections.TypeSection := PWASMTypeSection(kalloc(sizeof(TWASMTypeSection)));
+    ctx^.Sections.TypeSection := PWASMTypeSection(wasm.vm.heap.alloc(sizeof(TWASMTypeSection)));
     ctx^.Sections.TypeSection^.TypeCount := 2;
     ctx^.Sections.TypeSection^.Types := @types[0];
 
     { 1 local function: type 1, code at offset 0, length 3 }
-    ctx^.Sections.FunctionSection := PWASMFunctionSection(kalloc(sizeof(TWASMFunctionSection)));
+    ctx^.Sections.FunctionSection := PWASMFunctionSection(wasm.vm.heap.alloc(sizeof(TWASMFunctionSection)));
     ctx^.Sections.FunctionSection^.FunctionCount := 1;
-    ctx^.Sections.FunctionSection^.Functions := PWASMFunction(kalloc(sizeof(TWASMFunction)));
+    ctx^.Sections.FunctionSection^.Functions := PWASMFunction(wasm.vm.heap.alloc(sizeof(TWASMFunction)));
     ctx^.Sections.FunctionSection^.Functions[0].Index := 1;
 
-    ctx^.Sections.CodeSection := PWASMCodeSection(kalloc(sizeof(TWASMCodeSection)));
+    ctx^.Sections.CodeSection := PWASMCodeSection(wasm.vm.heap.alloc(sizeof(TWASMCodeSection)));
     ctx^.Sections.CodeSection^.CodeCount := 1;
-    ctx^.Sections.CodeSection^.Entries := PWASMCodeEntry(kalloc(sizeof(TWASMCodeEntry)));
+    ctx^.Sections.CodeSection^.Entries := PWASMCodeEntry(wasm.vm.heap.alloc(sizeof(TWASMCodeEntry)));
     ctx^.Sections.CodeSection^.Entries[0].CodeIndex  := 0;
     ctx^.Sections.CodeSection^.Entries[0].CodeLength := 3;
     ctx^.Sections.CodeSection^.Entries[0].Code       := @flatCode[0];

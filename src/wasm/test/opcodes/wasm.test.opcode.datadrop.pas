@@ -8,7 +8,7 @@ implementation
 
 uses
     wasm.types.builtin, wasm.types.sections, wasm.types.context,
-    wasm.vm, wasm.test.framework, lmemorymanager;
+    wasm.vm, wasm.test.framework, wasm.vm.heap;
 
 procedure run;
 var
@@ -25,7 +25,7 @@ begin
     segData[0] := $11; segData[1] := $22;
     ctx := make_test_context(@code[0], 3);
     ctx^.ExecutionState.DataSegments^.SegmentCount := 1;
-    ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(kalloc(sizeof(TWASMDataSegment)));
+    ctx^.ExecutionState.DataSegments^.Segments := PWASMDataSegment(wasm.vm.heap.alloc(sizeof(TWASMDataSegment)));
     ctx^.ExecutionState.DataSegments^.Segments[0].Data := @segData[0];
     ctx^.ExecutionState.DataSegments^.Segments[0].Size := 2;
     ctx^.ExecutionState.DataSegments^.Segments[0].Dropped := false;
